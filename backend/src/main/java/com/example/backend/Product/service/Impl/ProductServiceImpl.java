@@ -12,6 +12,7 @@ import com.example.backend.Product.entity.Product;
 import com.example.backend.Product.exception.*;
 import com.example.backend.Product.repository.ProductRepository;
 import com.example.backend.Product.service.ProductService;
+import com.example.backend.Search.service.ProductIndexingService;
 import com.example.backend.auth.dto.Responses.MessageResponse;
 import com.example.backend.entity.Users;
 import com.example.backend.exception.ResourceNotFoundException;
@@ -41,6 +42,7 @@ public class ProductServiceImpl implements ProductService {
      private final CategoryRepository categoryRepo;
      private final Cloudinary cloudinary;
      private final UsersRepo usersRepository;
+     private final ProductIndexingService productIndexingService;
 
 
 
@@ -99,7 +101,8 @@ public class ProductServiceImpl implements ProductService {
             String imageUrl = (String) uploadResult.get("secure_url");
             product.setImageUrl(imageUrl);
         }
-        repo.save(product);
+        Product saved = repo.save(product);
+        productIndexingService.indexProduct(saved); // Index the product for search
         return mapToResponse(product, "Product created successfully :<>:");
     }
 
@@ -168,6 +171,7 @@ public class ProductServiceImpl implements ProductService {
      */    @Override
     @Transactional
     public ProductResponse updateProduct(UUID id, ProductRequest request , MultipartFile file, String sellerEmail) throws IOException {
+         boolean textChanged = false;
         // fetch product or throw
         Product product = repo.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException("Product not found with id : " + id));
@@ -184,12 +188,14 @@ public class ProductServiceImpl implements ProductService {
                     repo.existsByNameIgnoreCase(newName)) {
                 throw new ProductAlreadyExistsException("Product with this name already exists.");
             }
+            textChanged = true;
             product.setName(newName);
         }
 
         // update description if provided
         // description
         if (request.getDescription() != null && !request.getDescription().trim().isEmpty()) {
+            textChanged = true;
             product.setDescription(request.getDescription().trim());
         }
 
@@ -198,6 +204,7 @@ public class ProductServiceImpl implements ProductService {
             if (request.getPrice() < 0) {
                 throw new InvalidProductException("Price cannot be negative");
             }
+            textChanged = true;
             product.setPrice(BigDecimal.valueOf(request.getPrice()));
         }
 
@@ -206,6 +213,7 @@ public class ProductServiceImpl implements ProductService {
             if (request.getStock() < 0) {
                 throw new InvalidProductException("Stock cannot be negative");
             }
+            textChanged = true;
             product.setStock(request.getStock());
         }
 
@@ -214,6 +222,7 @@ public class ProductServiceImpl implements ProductService {
             Category category = categoryRepo.findById(request.getCategoryId())
                     .orElseThrow(() -> new CategoryNotFoundException(
                             "Category not found with id : " + request.getCategoryId()));
+            textChanged = true;
             product.setCategory(category);
         }
 
@@ -231,7 +240,8 @@ public class ProductServiceImpl implements ProductService {
             product.setImageUrl(imageUrl);
         }
 
-        repo.save(product); // persist changes
+        Product saved = repo.save(product); // persist changes
+        if (textChanged) productIndexingService.indexProduct(saved); // re-index if text fields changed
         return mapToResponse(product, "Product updated successfully");
     }
 

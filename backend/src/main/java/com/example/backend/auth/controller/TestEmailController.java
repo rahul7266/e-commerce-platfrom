@@ -15,7 +15,7 @@ public class TestEmailController {
 
     @GetMapping
     public String testEmail() {
-        emailService.sendEmail("faresayman5453@gmail.com", "Test Email", "This is a test email.");
+        emailService.sendEmail("singhrahul4620011@gmail.com", "Test Email", "This is a test email.");
         return "Email sent!";
     }
 }
