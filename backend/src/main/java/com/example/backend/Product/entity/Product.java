@@ -6,6 +6,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -59,5 +61,17 @@ public class Product {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "embedding", columnDefinition = "vector(1536)")
+    @JdbcTypeCode(SqlTypes.VECTOR)
+    private float[] embedding;
+
+    public String toEmbeddingText() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Product: ").append(name);
+        if (description != null && !description.isBlank()) sb.append(". ").append(description);
+        if (price != null) sb.append(". Price: ").append(price);
+        return sb.toString();
+    }
 
 }
